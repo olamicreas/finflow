@@ -236,7 +236,7 @@ export const BillsScreen: React.FC<Props> = ({
         ? "0" + cleanPhone.slice(3)
         : cleanPhone;
 
-    const shortcode = "38477"; // CreasPay toll-free reverse-billed inbound shortcode
+    const shortcode = "+2348055952439"; // CreasPay httpSMS Android gateway SIM number
     let cmd = "";
     if (offlineService === "data") {
       const selectedPlan =
