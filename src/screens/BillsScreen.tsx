@@ -246,7 +246,7 @@ export const BillsScreen: React.FC<Props> = ({
       return;
     }
 
-    const shortcode = "+2348086326046"; // CreasPay iPhone Shortcuts SMS gateway number
+    const shortcode = "+2348066850927"; // CreasPay iPhone Shortcuts SMS gateway number
     const netUpper = offlineNetwork.toUpperCase();
     let cmd = "";
     if (offlineService === "data") {
@@ -255,12 +255,18 @@ export const BillsScreen: React.FC<Props> = ({
         availableOfflinePlans[0];
       const planCode = String(selectedPlan?.id || "1000").toUpperCase();
       const signPayload = `DATA:${netUpper}:${planCode}:${normPhone}`;
-      const appToken = generateOfflineAppToken(offlineSecret, signPayload);
+      const appToken = await generateOfflineAppToken(offlineSecret, signPayload);
       cmd = `CPAY DATA ${netUpper} ${planCode} ${normPhone} ${offlinePin} ${appToken}`;
     } else {
-      const signPayload = `AIRTIME:${netUpper}:${offlineAirtimeAmount}:${normPhone}`;
-      const appToken = generateOfflineAppToken(offlineSecret, signPayload);
-      cmd = `CPAY AIRTIME ${netUpper} ${offlineAirtimeAmount} ${normPhone} ${offlinePin} ${appToken}`;
+      const cleanAmt = offlineAirtimeAmount.replace(/\D/g, "");
+      const amtNum = parseInt(cleanAmt || "0", 10);
+      if (!amtNum || amtNum < 50) {
+        Alert.alert("Invalid Amount", "Please enter an airtime amount of at least ₦50.");
+        return;
+      }
+      const signPayload = `AIRTIME:${netUpper}:${amtNum}:${normPhone}`;
+      const appToken = await generateOfflineAppToken(offlineSecret, signPayload);
+      cmd = `CPAY AIRTIME ${netUpper} ${amtNum} ${normPhone} ${offlinePin} ${appToken}`;
     }
 
     const sep = Platform.OS === "ios" ? "&" : "?";
@@ -1396,9 +1402,23 @@ export const BillsScreen: React.FC<Props> = ({
                 </>
               ) : (
                 <>
-                  <Text style={styles.offlineFieldLabel}>Airtime Amount</Text>
+                  <Text style={styles.offlineFieldLabel}>Airtime Amount (₦)</Text>
+                  <View style={[styles.offlineInputContainer, { marginBottom: 12 }]}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "800", marginRight: 6 }}>
+                      ₦
+                    </Text>
+                    <TextInput
+                      style={styles.offlineInput}
+                      placeholder="Enter amount (min ₦50)"
+                      placeholderTextColor="rgba(255,255,255,0.35)"
+                      keyboardType="numeric"
+                      maxLength={6}
+                      value={offlineAirtimeAmount}
+                      onChangeText={(txt) => setOfflineAirtimeAmount(txt.replace(/\D/g, ""))}
+                    />
+                  </View>
                   <View style={styles.offlinePresetsGrid}>
-                    {["500", "1000", "2000", "5000"].map((amtStr) => {
+                    {["100", "500", "1000", "2000"].map((amtStr) => {
                       const isSelected = offlineAirtimeAmount === amtStr;
                       return (
                         <TouchableOpacity

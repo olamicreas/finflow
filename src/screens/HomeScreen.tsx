@@ -507,23 +507,35 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </View>
           ) : (
-            <ScrollView
-              style={styles.transactionsScrollView}
-              contentContainerStyle={styles.transactionsScrollContent}
-              nestedScrollEnabled={true}
-              showsVerticalScrollIndicator={true}
-              scrollEventThrottle={16}
-              bounces={true}
-              keyboardShouldPersistTaps="handled"
-            >
-              {filteredTransactions.map((tx) => (
-                <TransactionItem
-                  key={tx.id}
-                  transaction={tx}
-                  onPress={() => handleOpenReceipt(tx)}
-                />
-              ))}
-            </ScrollView>
+            <View style={styles.transactionsScrollFrame}>
+              <ScrollView
+                style={styles.transactionsScrollView}
+                contentContainerStyle={styles.transactionsScrollContent}
+                nestedScrollEnabled={true}
+                showsVerticalScrollIndicator={true}
+                indicatorStyle="black"
+                persistentScrollbar={true}
+                scrollEventThrottle={16}
+                bounces={true}
+                keyboardShouldPersistTaps="handled"
+              >
+                {filteredTransactions.map((tx) => (
+                  <TransactionItem
+                    key={tx.id}
+                    transaction={tx}
+                    onPress={() => handleOpenReceipt(tx)}
+                  />
+                ))}
+              </ScrollView>
+              {filteredTransactions.length > 3 && (
+                <View style={styles.scrollHintBar}>
+                  <Ionicons name="swap-vertical-outline" size={13} color={Colors.textOnSheetMuted} />
+                  <Text style={styles.scrollHintText}>
+                    Scroll inside to view {filteredTransactions.length} transactions
+                  </Text>
+                </View>
+              )}
+            </View>
           )}
         </View>
       </View>
@@ -1222,11 +1234,35 @@ const styles = StyleSheet.create({
   transactionsList: {
     marginTop: 8,
   },
+  transactionsScrollFrame: {
+    borderRadius: 18,
+    backgroundColor: "#FAFAFC",
+    borderWidth: 1,
+    borderColor: "rgba(0, 0, 0, 0.06)",
+    overflow: "hidden",
+  },
   transactionsScrollView: {
-    maxHeight: 380,
+    maxHeight: 300,
   },
   transactionsScrollContent: {
-    paddingBottom: 16,
+    paddingHorizontal: 10,
+    paddingTop: 4,
+    paddingBottom: 12,
+  },
+  scrollHintBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 7,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0, 0, 0, 0.05)",
+    backgroundColor: "#F4F4F8",
+  },
+  scrollHintText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: Colors.textOnSheetMuted,
   },
   sheetSectionSubtitle: {
     fontSize: 12,
