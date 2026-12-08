@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,11 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as LocalAuthentication from "expo-local-authentication";
+import * as Haptics from "expo-haptics";
 import { Colors } from "../theme/colors";
+import { useFinFlow } from "../context/FinFlowContext";
 
 interface Props {
   visible: boolean;
@@ -19,23 +23,86 @@ interface Props {
 
 export const PasscodeModal: React.FC<Props> = ({
   visible,
-  title = "Enter Security PIN",
-  subtitle = "Authorize this transaction with your 4-digit PIN",
+  title = "Verify Transaction",
+  subtitle = "Use Face ID or your 4-digit PIN to authorize",
   onSuccess,
   onCancel,
 }) => {
+  const { user } = useFinFlow();
   const [pin, setPin] = useState<string>("");
+  const [biometricsAvailable, setBiometricsAvailable] = useState(false);
+  const [savedPin, setSavedPin] = useState<string | null>(null);
+  const [bioHint, setBioHint] = useState<string | null>(null);
+
+  const storageKey = `@creaspay_tx_pin_${user?.id || "default"}`;
+
+  useEffect(() => {
+    if (!visible) {
+      setPin("");
+      setBioHint(null);
+      return;
+    }
+
+    let mounted = true;
+    (async () => {
+      try {
+        const [hasHw, isEnrolled, storedPin] = await Promise.all([
+          LocalAuthentication.hasHardwareAsync(),
+          LocalAuthentication.isEnrolledAsync(),
+          AsyncStorage.getItem(storageKey),
+        ]);
+        if (mounted) {
+          setBiometricsAvailable(hasHw && isEnrolled);
+          setSavedPin(storedPin && storedPin.length === 4 ? storedPin : null);
+        }
+      } catch {
+        if (mounted) setBiometricsAvailable(false);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [visible, storageKey]);
 
   const handleKeyPress = (num: string) => {
+    setBioHint(null);
+    Haptics.selectionAsync().catch(() => {});
     if (pin.length < 4) {
       const nextPin = pin + num;
       setPin(nextPin);
       if (nextPin.length === 4) {
+        AsyncStorage.setItem(storageKey, nextPin).catch(() => {});
         setTimeout(() => {
           onSuccess(nextPin);
           setPin("");
         }, 150);
       }
+    }
+  };
+
+  const handleBiometricVerify = async () => {
+    if (!biometricsAvailable) return;
+    if (!savedPin) {
+      setBioHint("Enter your 4-digit PIN once to link Face ID for future transactions.");
+      return;
+    }
+
+    try {
+      setBioHint(null);
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: title,
+        cancelLabel: "Use PIN",
+        disableDeviceFallback: false,
+      });
+
+      if (res.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        onSuccess(savedPin);
+        setPin("");
+      }
+    } catch {
+      setBioHint("Biometric check cancelled. Please enter your 4-digit PIN.");
     }
   };
 
@@ -47,6 +114,7 @@ export const PasscodeModal: React.FC<Props> = ({
 
   const handleClose = () => {
     setPin("");
+    setBioHint(null);
     onCancel();
   };
 
@@ -78,18 +146,49 @@ export const PasscodeModal: React.FC<Props> = ({
             })}
           </View>
 
+          {biometricsAvailable && (
+            <TouchableOpacity
+              style={styles.bioPill}
+              onPress={handleBiometricVerify}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="scan-outline" size={16} color={Colors.primary} />
+              <Text style={styles.bioPillText}>
+                {savedPin ? "Verify with Face ID / Biometrics" : "Link Face ID (enter PIN once)"}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {bioHint && <Text style={styles.bioHintText}>{bioHint}</Text>}
+
           {/* Keypad */}
           <View style={styles.keypad}>
             {[
               ["1", "2", "3"],
               ["4", "5", "6"],
               ["7", "8", "9"],
-              ["empty", "0", "delete"],
+              ["bio", "0", "delete"],
             ].map((row, rIdx) => (
               <View key={rIdx} style={styles.keypadRow}>
                 {row.map((item, cIdx) => {
-                  if (item === "empty") {
-                    return <View key={cIdx} style={styles.keyBtnEmpty} />;
+                  if (item === "bio") {
+                    if (!biometricsAvailable) {
+                      return <View key={cIdx} style={styles.keyBtnEmpty} />;
+                    }
+                    return (
+                      <TouchableOpacity
+                        key={cIdx}
+                        style={[styles.keyBtn, styles.keyBtnBio]}
+                        onPress={handleBiometricVerify}
+                        activeOpacity={0.6}
+                      >
+                        <Ionicons
+                          name="scan-outline"
+                          size={24}
+                          color={Colors.primary}
+                        />
+                      </TouchableOpacity>
+                    );
                   }
                   if (item === "delete") {
                     return (
@@ -122,7 +221,9 @@ export const PasscodeModal: React.FC<Props> = ({
             ))}
           </View>
 
-          <Text style={styles.hintText}>PIN: 1234</Text>
+          <Text style={styles.hintText}>
+            Authorize using either your 4-digit PIN or Biometrics
+          </Text>
         </View>
       </View>
     </Modal>
@@ -153,7 +254,7 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: "center",
-    marginBottom: 18,
+    marginBottom: 14,
     position: "relative",
   },
   closeBtn: {
@@ -179,7 +280,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginVertical: 16,
+    marginVertical: 14,
     gap: 18,
   },
   dot: {
@@ -191,6 +292,30 @@ const styles = StyleSheet.create({
   dotFilled: {
     backgroundColor: Colors.primary,
     transform: [{ scale: 1.15 }],
+  },
+  bioPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 30, 117, 0.08)",
+    marginBottom: 8,
+  },
+  bioPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  bioHintText: {
+    textAlign: "center",
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.primary,
+    marginBottom: 6,
+    paddingHorizontal: 12,
   },
   keypad: {
     marginTop: 8,
@@ -210,6 +335,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  keyBtnBio: {
+    backgroundColor: "rgba(255, 30, 117, 0.08)",
+  },
   keyBtnEmpty: {
     width: 68,
     height: 68,
@@ -224,6 +352,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     color: Colors.textOnSheetMuted,
-    marginTop: 10,
+    marginTop: 8,
   },
 });

@@ -28,6 +28,7 @@ import {
   NETWORK_METAS,
   NigerianNetwork,
 } from "../utils/phoneNetworkDetector";
+import { generateOfflineAppToken } from "../utils/offlineCrypto";
 
 type BillCatType = "airtime" | "data" | "electricity" | "cable";
 type DataPlanFilter = "all" | "daily" | "weekly" | "monthly" | "night" | "router";
@@ -236,16 +237,30 @@ export const BillsScreen: React.FC<Props> = ({
         ? "0" + cleanPhone.slice(3)
         : cleanPhone;
 
-    const shortcode = "+2348055952439"; // CreasPay httpSMS Android gateway SIM number
+    const offlineSecret = user?.offline_sms_secret;
+    if (!offlineSecret) {
+      Alert.alert(
+        "Sync Required",
+        "Please connect to the internet once to sync your CreasPay offline security key."
+      );
+      return;
+    }
+
+    const shortcode = "+2348086326046"; // CreasPay iPhone Shortcuts SMS gateway number
+    const netUpper = offlineNetwork.toUpperCase();
     let cmd = "";
     if (offlineService === "data") {
       const selectedPlan =
         availableOfflinePlans.find((p) => p.id === offlineSelectedPlanId) ||
         availableOfflinePlans[0];
-      const planCode = selectedPlan?.id || "1000";
-      cmd = `CPAY DATA ${offlineNetwork.toUpperCase()} ${planCode} ${normPhone} ${offlinePin}`;
+      const planCode = String(selectedPlan?.id || "1000").toUpperCase();
+      const signPayload = `DATA:${netUpper}:${planCode}:${normPhone}`;
+      const appToken = generateOfflineAppToken(offlineSecret, signPayload);
+      cmd = `CPAY DATA ${netUpper} ${planCode} ${normPhone} ${offlinePin} ${appToken}`;
     } else {
-      cmd = `CPAY AIRTIME ${offlineNetwork.toUpperCase()} ${offlineAirtimeAmount} ${normPhone} ${offlinePin}`;
+      const signPayload = `AIRTIME:${netUpper}:${offlineAirtimeAmount}:${normPhone}`;
+      const appToken = generateOfflineAppToken(offlineSecret, signPayload);
+      cmd = `CPAY AIRTIME ${netUpper} ${offlineAirtimeAmount} ${normPhone} ${offlinePin} ${appToken}`;
     }
 
     const sep = Platform.OS === "ios" ? "&" : "?";

@@ -20,6 +20,7 @@ export interface UserProfile {
   bvn?: string;
   date_of_birth?: string;
   bitnob_customer_id?: string;
+  offline_sms_secret?: string;
 }
 
 export interface WalletItem {
@@ -235,6 +236,14 @@ export const FinFlowProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (isSyncingRef.current) return;
     try {
       isSyncingRef.current = true;
+      if (user && !user.offline_sms_secret) {
+        api.getMe().then((fresh) => {
+          if (fresh && fresh.offline_sms_secret) {
+            setUser(fresh);
+            AsyncStorage.setItem(STORAGE_USER_KEY, JSON.stringify(fresh)).catch(() => {});
+          }
+        }).catch(() => {});
+      }
       const [walletsData, vaData, cardsData, txData, fxData] = await Promise.all([
         api.getWallets().catch(() => null),
         api.getVirtualAccount().catch(() => null),
