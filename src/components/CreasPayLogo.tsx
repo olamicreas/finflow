@@ -7,6 +7,7 @@ interface Props {
   showText?: boolean;
   textSize?: number;
   textColor?: string;
+  variant?: "light" | "dark";
   style?: ViewStyle;
 }
 
@@ -15,12 +16,23 @@ export const CreasPayLogo: React.FC<Props> = ({
   showText = false,
   textSize = 18,
   textColor = "#FFFFFF",
+  variant,
   style,
 }) => {
+  const isLightText =
+    textColor === "#FFFFFF" ||
+    textColor === "#FFF" ||
+    textColor?.toLowerCase() === "white";
+  const useDarkMark = variant === "dark" || (variant !== "light" && !isLightText);
+
   return (
     <View style={[styles.container, style]}>
       <Image
-        source={require("../../assets/creaspay-mark.png")}
+        source={
+          useDarkMark
+            ? require("../../assets/creaspay-mark-dark.png")
+            : require("../../assets/creaspay-mark.png")
+        }
         style={{ width: size, height: size }}
         resizeMode="contain"
       />

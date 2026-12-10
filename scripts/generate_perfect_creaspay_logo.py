@@ -14,11 +14,15 @@ def lerp_color(c1, c2, t):
 C_BG = hex_to_rgb("#07070C")          # Jet Black Obsidian
 C_WHITE = hex_to_rgb("#FFFFFF")       # Crisp Pure White
 C_SILVER = hex_to_rgb("#F1F5F9")      # Platinum Silver
+C_INK = hex_to_rgb("#0B0B12")         # Deep Obsidian Ink (for white/light surfaces)
+C_INK_SLATE = hex_to_rgb("#1E293B")   # Dark Slate Ink
 C_PINK = hex_to_rgb("#FF1E75")        # Signature Hot Pink (The ONLY accent)
 C_PINK_LIGHT = hex_to_rgb("#FF4D91")  # Light Hot Pink Highlight
 
-def render_raw_emblem(W, H):
-    """Renders the CP ribbon emblem in sleek monochromatic white with a touch of signature pink alone."""
+def render_raw_emblem(W, H, dark_ink=False):
+    """Renders the CP ribbon emblem in sleek monochrome (white or dark ink) with a touch of signature pink alone."""
+    base_primary = C_INK if dark_ink else C_WHITE
+    base_secondary = C_INK_SLATE if dark_ink else C_SILVER
     cx, cy = W // 2, H // 2
     emblem = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     edraw = ImageDraw.Draw(emblem)
@@ -35,13 +39,13 @@ def render_raw_emblem(W, H):
     p_stem_top_y = p_loop_cy - p_r
     p_stem_bot_y = cy + int(H * 0.200)
 
-    # 1. Draw "C" arc from 40 deg around to 315 deg (Crisp White / Platinum)
+    # 1. Draw "C" arc from 40 deg around to 315 deg
     steps_c = 400
     for i in range(steps_c + 1):
         t = i / steps_c
         deg = 40.0 + t * 275.0
         rad = math.radians(deg)
-        color = lerp_color(C_SILVER, C_WHITE, t)
+        color = lerp_color(base_secondary, base_primary, t)
         x = c_cx + c_r * math.cos(rad)
         y = c_cy + c_r * math.sin(rad)
         edraw.circle((x, y), radius=stroke_r, fill=(*color, 255))
@@ -63,15 +67,15 @@ def render_raw_emblem(W, H):
         bx = (1-t)**3 * p0[0] + 3*(1-t)**2*t * p1[0] + 3*(1-t)*t**2 * p2[0] + t**3 * p3[0]
         by = (1-t)**3 * p0[1] + 3*(1-t)**2*t * p1[1] + 3*(1-t)*t**2 * p2[1] + t**3 * p3[1]
         
-        color = lerp_color(C_WHITE, C_PINK, t)
+        color = lerp_color(base_primary, C_PINK, t)
         edraw.circle((bx, by), radius=stroke_r, fill=(*color, 255))
 
-    # 3. P vertical stem (Crisp White)
+    # 3. P vertical stem
     steps_stem = 250
     for i in range(steps_stem + 1):
         t = i / steps_stem
         sy = p_stem_top_y + t * (p_stem_bot_y - p_stem_top_y)
-        color = lerp_color(C_PINK, C_WHITE, t * 1.5) if t < 0.6 else C_WHITE
+        color = lerp_color(C_PINK, base_primary, t * 1.5) if t < 0.6 else base_primary
         edraw.circle((p_stem_x, sy), radius=stroke_r, fill=(*color, 255))
 
     # 4. P upper loop (-90 deg to +90 deg) (The Touch of App Pink Alone)
@@ -170,10 +174,16 @@ def main():
     print("✓ Saved mobile/assets/icon.png (1024x1024)")
     
     # 2. In-App Transparent Brand Mark (perfected centering)
-    hires_mark = render_raw_emblem(4096, 4096)
+    hires_mark = render_raw_emblem(4096, 4096, dark_ink=False)
     mark_icon = hires_mark.resize((1024, 1024), Image.Resampling.LANCZOS)
     mark_icon.save("mobile/assets/creaspay-mark.png", "PNG", optimize=True)
     print("✓ Saved mobile/assets/creaspay-mark.png (1024x1024 transparent)")
+
+    # 2b. Dark-Ink Brand Mark for light/white backgrounds
+    hires_mark_dark = render_raw_emblem(4096, 4096, dark_ink=True)
+    mark_icon_dark = hires_mark_dark.resize((1024, 1024), Image.Resampling.LANCZOS)
+    mark_icon_dark.save("mobile/assets/creaspay-mark-dark.png", "PNG", optimize=True)
+    print("✓ Saved mobile/assets/creaspay-mark-dark.png (1024x1024 dark ink for white backgrounds)")
     
     # 3. Android Adaptive Foreground (scaled to safe zone)
     fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))

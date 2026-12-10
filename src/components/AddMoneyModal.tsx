@@ -55,7 +55,7 @@ export const AddMoneyModal: React.FC<Props> = ({ visible, onClose, onNavigateToP
           {/* Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
-              <CreasPayLogo size={42} />
+              <CreasPayLogo size={42} variant="dark" />
               <View>
                 <Text style={styles.title}>Add Money</Text>
                 <Text style={styles.subtitle}>Instant Bank Transfer</Text>
@@ -125,14 +125,6 @@ export const AddMoneyModal: React.FC<Props> = ({ visible, onClose, onNavigateToP
 
                 <Text style={styles.fieldLabel}>Beneficiary Name</Text>
                 <Text style={styles.accountNameValue}>{accountName}</Text>
-              </View>
-
-              {/* Explanation Notes */}
-              <View style={styles.infoBox}>
-                <Ionicons name="shield-checkmark" size={18} color="#10B981" style={{ marginTop: 1 }} />
-                <Text style={styles.infoText}>
-                  Transfer from any Nigerian banking app or USSD code. Your CreasPay wallet balance will update automatically in seconds.
-                </Text>
               </View>
 
               {/* Action Buttons */}
